@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Live Word Cloud</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--surface:#1a1d27;--border:#2e3245;
+  --gold:#f5c842;--gold-light:#ffd966;--cream:#ffffff;
+  --muted:#8b92a8;--dim:#4a5068;--green:#3ecf6e;
+}
+body{background:var(--bg);color:var(--cream);font-family:'Inter',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex}
+
+/* ── SETUP ── */
+#setup{align-items:center;justify-content:center;padding:2rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2.8rem 2.5rem;max-width:500px;width:100%}
+.logo{font-size:2.2rem;font-weight:800;letter-spacing:-0.03em}
+.logo em{color:var(--gold);font-style:normal}
+.tagline{font-size:0.72rem;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:2.5rem;margin-top:0.2rem}
+.tabs{display:flex;gap:0.5rem;margin-bottom:2rem}
+.tab{flex:1;padding:0.65rem;border-radius:10px;cursor:pointer;font-size:0.8rem;font-weight:600;text-align:center;border:1px solid var(--border);color:var(--muted);background:transparent;transition:all 0.15s}
+.tab.active{background:var(--gold);color:#0d0d0d;border-color:var(--gold);font-weight:700}
+.field-label{font-size:0.7rem;font-weight:700;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.45rem}
+.field-hint{font-size:0.68rem;color:var(--dim);margin-top:0.3rem;margin-bottom:1.2rem;line-height:1.6}
+input.txt{width:100%;background:#12151f;border:1px solid var(--border);border-radius:10px;padding:0.85rem 1rem;color:var(--cream);font-family:'Inter',sans-serif;font-size:1rem;font-weight:500;outline:none;transition:border-color 0.2s;margin-bottom:0.3rem}
+input.txt:focus{border-color:var(--gold)}
+input.code{font-size:1.1rem;letter-spacing:0.18em;text-transform:uppercase;font-weight:700}
+.btn-primary{width:100%;padding:0.95rem;background:var(--gold);color:#0d0d0d;font-weight:700;font-family:'Inter',sans-serif;font-size:0.88rem;border:none;border-radius:10px;cursor:pointer;letter-spacing:0.03em;transition:background 0.2s;margin-top:0.5rem}
+.btn-primary:hover{background:var(--gold-light)}
+.btn-primary:disabled{opacity:0.4;cursor:not-allowed}
+.error-msg{font-size:0.72rem;color:#ff6b6b;margin-top:0.8rem;display:none;font-weight:500}
+.conn-status{display:flex;align-items:center;gap:0.5rem;font-size:0.7rem;color:var(--muted);margin-bottom:1.5rem}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);transition:background 0.3s}
+.dot.connecting{background:#e8a020;animation:blink 1s infinite}
+.dot.connected{background:var(--green)}
+.dot.error{background:#e05555}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ── HOST ── */
+#host{flex-direction:column}
+.host-header{display:flex;align-items:center;justify-content:space-between;padding:0.9rem 1.5rem;border-bottom:1px solid var(--border);flex-shrink:0}
+.logo-sm{font-size:1.1rem;font-weight:800;letter-spacing:-0.02em}.logo-sm em{color:var(--gold);font-style:normal}
+.live-pill{display:flex;align-items:center;gap:0.4rem;font-size:0.72rem;font-weight:600;color:var(--muted)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+.host-body{display:flex;flex:1;overflow:hidden}
+.cloud-panel{flex:1;display:flex;flex-direction:column;padding:1.2rem 1.5rem;overflow:hidden}
+.q-row{display:flex;align-items:flex-start;gap:0.6rem;margin-bottom:0.25rem}
+.q-text{font-size:1.15rem;font-weight:600;color:#e8eaf0;flex:1;line-height:1.4;cursor:pointer;transition:color 0.2s}
+.q-text:hover{color:var(--gold)}
+.edit-icon{font-size:0.8rem;color:var(--dim);cursor:pointer;padding-top:0.2rem;flex-shrink:0}
+.cloud-meta{font-size:0.7rem;font-weight:500;color:var(--dim);margin-bottom:0.8rem}
+#cloud-wrap{flex:1;position:relative;min-height:300px}
+#cloud-svg{position:absolute;inset:0;width:100%;height:100%}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.5rem}
+.empty-icon{font-size:3.5rem;opacity:0.15}
+.empty-txt{color:var(--dim);font-size:1rem;font-weight:600}
+.empty-sub{font-size:0.72rem;color:#2e3245}
+
+.sidebar{width:260px;border-left:1px solid var(--border);padding:1.1rem;display:flex;flex-direction:column;gap:0.9rem;overflow-y:auto;flex-shrink:0}
+.qr-box{background:#12151f;border:1px solid var(--border);border-radius:12px;padding:1rem;text-align:center}
+.qr-lbl{font-size:0.65rem;font-weight:700;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.7rem}
+#qr-img{border-radius:6px;display:block;margin:0 auto}
+.session-badge{font-size:1.4rem;color:var(--gold);font-weight:900;letter-spacing:0.25em;margin-top:0.6rem}
+.session-sub{font-size:0.6rem;font-weight:600;color:var(--dim);margin-top:0.2rem;text-transform:uppercase;letter-spacing:0.08em}
+.url-box{font-size:0.58rem;color:#2e3245;word-break:break-all;margin-top:0.5rem;line-height:1.5}
+.sb-btn{width:100%;padding:0.6rem;border-radius:8px;font-family:'Inter',sans-serif;font-size:0.75rem;font-weight:600;cursor:pointer;letter-spacing:0.02em;transition:all 0.15s;border:none}
+.sb-gold{background:var(--gold);color:#0d0d0d;font-weight:700}
+.sb-gold:hover{background:var(--gold-light)}
+.sb-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.sb-ghost:hover{border-color:var(--muted);color:#ccc}
+.feed-lbl{font-size:0.65rem;font-weight:700;color:var(--dim);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.4rem}
+.feed-item{font-size:0.75rem;font-weight:500;color:#8b92a8;padding:0.3rem 0;border-bottom:1px solid #1a1d27;animation:fadeIn 0.4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.feed-item b{color:#ffffff;font-weight:600}
+
+/* ── JOIN ── */
+#join{align-items:center;justify-content:center;padding:2rem}
+.join-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2.5rem;max-width:440px;width:100%}
+.join-logo{font-size:1.3rem;font-weight:800;margin-bottom:1.5rem;letter-spacing:-0.02em}
+.join-logo em{color:var(--gold);font-style:normal}
+.join-q{font-size:1.1rem;font-weight:600;color:#ffffff;line-height:1.55;margin-bottom:2rem;padding:1rem;background:#12151f;border-radius:10px;border-left:3px solid var(--gold)}
+.char-row{display:flex;justify-content:flex-end;margin-top:0.3rem;margin-bottom:1rem}
+.char-ct{font-size:0.68rem;font-weight:500;color:var(--dim)}
+.join-success{text-align:center;padding:1rem 0;display:none}
+.tick{font-size:3.5rem;display:block;margin-bottom:0.5rem}
+.thanks{font-size:1.6rem;font-weight:800;margin-bottom:0.4rem}
+.submitted-word{font-size:0.9rem;font-weight:500;color:var(--gold)}
+
+/* ── MODAL ── */
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);align-items:center;justify-content:center;z-index:999}
+#modal.open{display:flex}
+.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:2rem;max-width:420px;width:90%}
+.modal-title{font-size:1.1rem;font-weight:700;margin-bottom:1rem;color:var(--cream)}.modal-btns{display:flex;gap:0.5rem;margin-top:1rem}
+.modal-btns button{flex:1}
+
+@media(max-width:640px){
+  .host-body{flex-direction:column}
+  .sidebar{width:100%;border-left:none;border-top:1px solid var(--border)}
+  .cloud-panel{padding:1rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ SETUP SCREEN ══════════════════════ -->
+<div id="setup" class="screen active">
+  <div class="card">
+    <div class="logo">word<em>cloud</em> ✦</div>
+    <div class="tagline">real-time audience interaction</div>
+
+    <div class="conn-status">
+      <div class="dot connecting" id="conn-dot"></div>
+      <span id="conn-label">Connecting to relay…</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-host" onclick="selectRole('host')">🖥&nbsp; Host / Presenter</button>
+      <button class="tab" id="tab-join" onclick="selectRole('join')">📱&nbsp; Participant</button>
+    </div>
+
+    <!-- HOST SETUP -->
+    <div id="host-setup">
+      <div class="field-label">Your question for the audience</div>
+      <input class="txt" id="q-input" type="text" maxlength="120"
+        placeholder="e.g. What one word describes your biggest challenge?"
+        value="What one word describes your biggest challenge?"/>
+      <div class="field-hint">Participants will see this question when they join.</div>
+
+      <div class="field-label">Session code</div>
+      <input class="txt code" id="code-host" type="text" maxlength="10"
+        placeholder="e.g. CONF25"
+        oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"/>
+      <div class="field-hint">Make up any short code. Share it with participants so they can join your session. Each workshop = a new code.</div>
+
+      <button class="btn-primary" id="host-btn" onclick="startHost()" disabled>Start Host Session →</button>
+      <div class="error-msg" id="host-err"></div>
+    </div>
+
+    <!-- JOIN SETUP -->
+    <div id="join-setup" style="display:none">
+      <div class="field-label">Session code (from presenter)</div>
+      <input class="txt code" id="code-join" type="text" maxlength="10"
+        placeholder="e.g. CONF25"
+        oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"/>
+      <div class="field-hint">Ask your presenter for the session code.</div>
+      <button class="btn-primary" id="join-btn" onclick="joinSession()" disabled>Join Session →</button>
+      <div class="error-msg" id="join-err"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ HOST VIEW ══════════════════════ -->
+<div id="host" class="screen">
+  <div class="host-header">
+    <div class="logo-sm">word<em>cloud</em> ✦</div>
+    <div class="live-pill">
+      <div class="live-dot"></div>
+      <span id="resp-count">0 responses</span>
+      &nbsp;·&nbsp;
+      <span id="session-lbl" style="color:var(--gold)"></span>
+    </div>
+  </div>
+
+  <div class="host-body">
+    <!-- Cloud -->
+    <div class="cloud-panel">
+      <div class="q-row">
+        <div class="q-text" id="q-display" onclick="openModal()"></div>
+        <div class="edit-icon" onclick="openModal()">✎</div>
+      </div>
+      <div class="cloud-meta" id="cloud-meta">0 unique words</div>
+      <div id="cloud-wrap">
+        <div class="empty" id="empty-state">
+          <div class="empty-icon">☁</div>
+          <div class="empty-txt">Waiting for responses…</div>
+          <div class="empty-sub">Share the session code or QR code</div>
+        </div>
+        <svg id="cloud-svg" style="display:none"></svg>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="qr-box">
+        <div class="qr-lbl">Scan to participate</div>
+        <img id="qr-img" src="" alt="QR" width="190" height="190"/>
+        <div class="session-badge" id="sb-code"></div>
+        <div class="session-sub">session code</div>
+        <div class="url-box" id="url-box"></div>
+      </div>
+      <button class="sb-btn sb-ghost" onclick="clearAll()">🗑&nbsp; Clear all responses</button>
+      <div>
+        <div class="feed-lbl">Live feed</div>
+        <div id="feed"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ JOIN VIEW ══════════════════════ -->
+<div id="join" class="screen">
+  <div class="join-card">
+    <div class="join-logo">word<em>cloud</em> ✦</div>
+    <div class="join-q" id="join-q">Loading question…</div>
+
+    <div id="join-form">
+      <input class="txt" id="word-input" type="text" maxlength="32"
+        placeholder="Type a word or short phrase…"
+        oninput="onWordInput()" onkeydown="if(event.key==='Enter')submitWord()"/>
+      <div class="char-row"><span class="char-ct"><span id="char-n">0</span>/32</span></div>
+      <button class="btn-primary" id="word-btn" onclick="submitWord()" disabled>Submit →</button>
+    </div>
+
+    <div class="join-success" id="join-success">
+      <span class="tick">✓</span>
+      <div class="thanks">Submitted!</div>
+      <div class="submitted-word" id="submitted-word"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ EDIT MODAL ══════════════════════ -->
+<div id="modal">
+  <div class="modal-box">
+    <div class="modal-title">Edit question</div>
+    <input class="txt" id="modal-q" type="text" maxlength="120"
+      onkeydown="if(event.key==='Enter')saveQ()"/>
+    <div class="modal-btns">
+      <button class="sb-btn sb-ghost" onclick="closeModal()">Cancel</button>
+      <button class="sb-btn sb-gold" onclick="saveQ()">Save &amp; broadcast</button>
+    </div>
+  </div>
+</div>
+
+<!-- MQTT.js via CDN -->
+<script src="https://unpkg.com/mqtt@5.3.4/dist/mqtt.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════════
+const BROKER = "wss://broker.hivemq.com:8884/mqtt"; // free public, no auth
+const QOS    = 1;
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let client, role, sessionCode, currentQ = "";
+let submissions = []; // [{word, ts}]
+let connected = false;
+
+// Topics (namespaced by session code to avoid collisions)
+const topic = {
+  words:   () => `wc/${sessionCode}/words`,
+  question:() => `wc/${sessionCode}/question`,
+  clear:   () => `wc/${sessionCode}/clear`,
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  MQTT CONNECT  (called on page load)
+// ═══════════════════════════════════════════════════════════════
+function connectMQTT() {
+  const clientId = "wc_" + Math.random().toString(36).slice(2, 10);
+  client = mqtt.connect(BROKER, {
+    clientId,
+    clean: true,
+    connectTimeout: 8000,
+    reconnectPeriod: 3000,
+  });
+
+  client.on("connect", () => {
+    connected = true;
+    setConnDot("connected", "Connected — ready");
+    document.getElementById("host-btn").disabled = false;
+    document.getElementById("join-btn").disabled = false;
+  });
+
+  client.on("error", () => setConnDot("error", "Connection error — check internet"));
+  client.on("offline", () => { connected = false; setConnDot("connecting", "Reconnecting…"); });
+  client.on("reconnect", () => setConnDot("connecting", "Reconnecting…"));
+
+  client.on("message", (t, payload) => {
+    const msg = payload.toString();
+    if (t === topic.words()) {
+      const entry = JSON.parse(msg);
+      submissions.push(entry);
+      if (role === "host") { renderCloud(); renderFeed(); }
+    }
+    if (t === topic.question()) {
+      currentQ = msg;
+      document.getElementById("q-display").textContent = `"${msg}"`;
+      document.getElementById("join-q").textContent    = `"${msg}"`;
+    }
+    if (t === topic.clear()) {
+      submissions = [];
+      if (role === "host") { renderCloud(); renderFeed(); }
+    }
+  });
+}
+
+function setConnDot(state, label) {
+  const d = document.getElementById("conn-dot");
+  d.className = "dot " + state;
+  document.getElementById("conn-label").textContent = label;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ROLE SELECTION
+// ═══════════════════════════════════════════════════════════════
+window.selectRole = function(r) {
+  document.getElementById("tab-host").classList.toggle("active", r === "host");
+  document.getElementById("tab-join").classList.toggle("active", r === "join");
+  document.getElementById("host-setup").style.display = r === "host" ? "" : "none";
+  document.getElementById("join-setup").style.display = r === "join" ? "" : "none";
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  HOST: START
+// ═══════════════════════════════════════════════════════════════
+window.startHost = function() {
+  const q    = document.getElementById("q-input").value.trim();
+  const code = document.getElementById("code-host").value.trim();
+  if (!q)    return showErr("host-err", "Please enter a question.");
+  if (!code) return showErr("host-err", "Please enter a session code.");
+  if (!connected) return showErr("host-err", "Not connected yet — wait a moment.");
+
+  sessionCode  = code;
+  currentQ     = q;
+  role         = "host";
+
+  // Subscribe to all session topics
+  client.subscribe([topic.words(), topic.question(), topic.clear()], { qos: QOS });
+
+  // Broadcast question so joining participants get it immediately
+  client.publish(topic.question(), currentQ, { qos: QOS, retain: true });
+
+  // Build participant URL — works whether served from file:// or http://
+  const base = location.href.split("?")[0].split("#")[0];
+  const joinUrl = base + "?join=" + sessionCode;
+
+  showScreen("host");
+  document.getElementById("q-display").textContent = `"${currentQ}"`;
+  document.getElementById("session-lbl").textContent = sessionCode;
+  document.getElementById("sb-code").textContent = sessionCode;
+  document.getElementById("url-box").textContent = joinUrl;
+
+  document.getElementById("qr-img").src =
+    `https://api.qrserver.com/v1/create-qr-code/?size=190x190` +
+    `&data=${encodeURIComponent(joinUrl)}&bgcolor=111111&color=d4a853&margin=6`;
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  JOIN: START
+// ═══════════════════════════════════════════════════════════════
+window.joinSession = function() {
+  const code = document.getElementById("code-join").value.trim();
+  if (!code) return showErr("join-err", "Please enter the session code.");
+  if (!connected) return showErr("join-err", "Not connected yet — wait a moment.");
+
+  sessionCode = code;
+  role = "join";
+
+  client.subscribe([topic.question(), topic.clear()], { qos: QOS });
+
+  // Request question by subscribing (retained message will arrive instantly)
+  showScreen("join");
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  SUBMIT WORD
+// ═══════════════════════════════════════════════════════════════
+window.submitWord = function() {
+  const val = document.getElementById("word-input").value.trim().toLowerCase();
+  if (!val) return;
+  const entry = JSON.stringify({ word: val, ts: Date.now() });
+  client.publish(topic.words(), entry, { qos: QOS });
+
+  document.getElementById("submitted-word").textContent = `"${val}" added to the cloud`;
+  document.getElementById("join-form").style.display   = "none";
+  document.getElementById("join-success").style.display = "";
+};
+
+window.onWordInput = function() {
+  const v = document.getElementById("word-input").value;
+  document.getElementById("char-n").textContent = v.length;
+  document.getElementById("word-btn").disabled  = !v.trim();
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  EDIT QUESTION (host)
+// ═══════════════════════════════════════════════════════════════
+window.openModal  = function() { document.getElementById("modal-q").value = currentQ; document.getElementById("modal").classList.add("open"); setTimeout(()=>document.getElementById("modal-q").focus(),60); };
+window.closeModal = function() { document.getElementById("modal").classList.remove("open"); };
+window.saveQ      = function() {
+  const q = document.getElementById("modal-q").value.trim();
+  if (!q) return;
+  currentQ = q;
+  client.publish(topic.question(), currentQ, { qos: QOS, retain: true });
+  closeModal();
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  CLEAR ALL (host)
+// ═══════════════════════════════════════════════════════════════
+window.clearAll = function() {
+  if (!confirm("Clear all responses from all screens?")) return;
+  client.publish(topic.clear(), "1", { qos: QOS });
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  WORD CLOUD RENDERER
+// ═══════════════════════════════════════════════════════════════
+const COLORS = ["#ffffff","#f5c842","#a8d8ff","#7ecb8f","#ff9f7e","#c4aaff","#ffd966","#85e0c0","#ffb3c6"];
+
+function renderCloud() {
+  const counts = {};
+  submissions.forEach(({word}) => { counts[word] = (counts[word]||0) + 1; });
+  const words = Object.entries(counts)
+    .map(([word, count]) => ({word, count}))
+    .sort((a,b) => b.count - a.count);
+
+  const total = submissions.length;
+  document.getElementById("resp-count").textContent  = `${total} response${total!==1?"s":""}`;
+  document.getElementById("cloud-meta").textContent  = `${words.length} unique word${words.length!==1?"s":""}`;
+
+  const emptyEl = document.getElementById("empty-state");
+  const svg     = document.getElementById("cloud-svg");
+
+  if (!words.length) { emptyEl.style.display="flex"; svg.style.display="none"; return; }
+  emptyEl.style.display = "none";
+  svg.style.display     = "block";
+
+  const wrap = document.getElementById("cloud-wrap");
+  const W = wrap.clientWidth  || 680;
+  const H = wrap.clientHeight || 380;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  const max   = words[0].count;
+  const rects = [];
+  let html    = "";
+
+  for (let i = 0; i < words.length; i++) {
+    const {word, count} = words[i];
+    const ratio  = count / max;
+    const size   = Math.round(13 + ratio * 60);
+    const weight = ratio > 0.7 ? "800" : ratio > 0.4 ? "600" : "400";
+    const color  = COLORS[i % COLORS.length];
+    const tw     = word.length * size * 0.58;
+    const th     = size * 1.4;
+
+    let px = W/2, py = H/2, placed = false;
+    for (let r = 0; r < 500; r += 3) {
+      const a = r * 0.42;
+      px = W/2 + r * Math.cos(a) * 0.95;
+      py = H/2 + r * Math.sin(a) * 0.58;
+      const x = px - tw/2, y = py - th/2;
+      if (x < 2 || y < 2 || x+tw > W-2 || y+th > H-2) continue;
+      const rc = {x, y, w:tw, h:th};
+      if (!rects.some(o =>
+        rc.x < o.x+o.w+5 && rc.x+rc.w > o.x-5 &&
+        rc.y < o.y+o.h+3 && rc.y+rc.h > o.y-3
+      )) { rects.push(rc); placed = true; break; }
+    }
+    if (!placed) { px = 20 + Math.random()*(W-40); py = 20 + Math.random()*(H-40); }
+
+    html += `<text text-anchor="middle" x="${px}" y="${py}"
+      font-size="${size}" font-weight="${weight}" fill="${color}"
+      font-family="Inter,sans-serif"
+      style="cursor:default;transition:opacity 0.25s;animation:fadeIn 0.5s ease ${i*0.04}s both"
+      onmouseover="this.style.opacity='.5'" onmouseout="this.style.opacity='1'">
+      <title>${word} · ${count}×</title>${word}</text>`;
+  }
+
+  svg.innerHTML = `<style>@keyframes fadeIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}</style>` + html;
+}
+
+function renderFeed() {
+  const feed = document.getElementById("feed");
+  const items = [...submissions].reverse().slice(0, 20);
+  if (!items.length) { feed.innerHTML = `<div style="color:#2e3245;font-size:.72rem;font-weight:500">None yet</div>`; return; }
+  feed.innerHTML = items.map(({word}) =>
+    `<div class="feed-item"><b>${word}</b></div>`
+  ).join("");
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  AUTO-JOIN FROM URL PARAM  ?join=SESSIONCODE
+// ═══════════════════════════════════════════════════════════════
+function checkAutoJoin() {
+  const params = new URLSearchParams(location.search);
+  const code   = params.get("join");
+  if (!code) return;
+  // Wait for connection then auto-join
+  sessionCode = code.toUpperCase();
+  role = "join";
+  selectRole("join");
+  document.getElementById("code-join").value = sessionCode;
+
+  const tryJoin = () => {
+    if (connected) { joinSession(); }
+    else { setTimeout(tryJoin, 500); }
+  };
+  tryJoin();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.style.display = "";
+  setTimeout(() => el.style.display = "none", 4000);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════════
+connectMQTT();
+checkAutoJoin();
+</script>
+</body>
+</html>
