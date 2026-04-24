@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Live Word Cloud</title>
+<title>QUMC Sarawak — Live Word Cloud</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -113,8 +113,8 @@ input.code{font-size:1.1rem;letter-spacing:0.18em;text-transform:uppercase;font-
 <!-- ══════════════════════ SETUP SCREEN ══════════════════════ -->
 <div id="setup" class="screen active">
   <div class="card">
-    <div class="logo">word<em>cloud</em> ✦</div>
-    <div class="tagline">real-time audience interaction</div>
+    <div class="logo">QUMC <em>Sarawak</em></div>
+    <div class="tagline">Live Word Cloud · Real-time audience interaction</div>
 
     <div class="conn-status">
       <div class="dot connecting" id="conn-dot"></div>
@@ -160,7 +160,7 @@ input.code{font-size:1.1rem;letter-spacing:0.18em;text-transform:uppercase;font-
 <!-- ══════════════════════ HOST VIEW ══════════════════════ -->
 <div id="host" class="screen">
   <div class="host-header">
-    <div class="logo-sm">word<em>cloud</em> ✦</div>
+    <div class="logo-sm">QUMC <em>Sarawak</em></div>
     <div class="live-pill">
       <div class="live-dot"></div>
       <span id="resp-count">0 responses</span>
@@ -208,7 +208,7 @@ input.code{font-size:1.1rem;letter-spacing:0.18em;text-transform:uppercase;font-
 <!-- ══════════════════════ JOIN VIEW ══════════════════════ -->
 <div id="join" class="screen">
   <div class="join-card">
-    <div class="join-logo">word<em>cloud</em> ✦</div>
+    <div class="join-logo">QUMC <em>Sarawak</em></div>
     <div class="join-q" id="join-q">Loading question…</div>
 
     <div id="join-form">
@@ -217,12 +217,10 @@ input.code{font-size:1.1rem;letter-spacing:0.18em;text-transform:uppercase;font-
         oninput="onWordInput()" onkeydown="if(event.key==='Enter')submitWord()"/>
       <div class="char-row"><span class="char-ct"><span id="char-n">0</span>/32</span></div>
       <button class="btn-primary" id="word-btn" onclick="submitWord()" disabled>Submit →</button>
-    </div>
-
-    <div class="join-success" id="join-success">
-      <span class="tick">✓</span>
-      <div class="thanks">Submitted!</div>
-      <div class="submitted-word" id="submitted-word"></div>
+      <div id="my-submissions" style="margin-top:1.2rem;display:none">
+        <div style="font-size:0.68rem;font-weight:700;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.5rem">Your submissions</div>
+        <div id="my-list"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -376,15 +374,41 @@ window.joinSession = function() {
 // ═══════════════════════════════════════════════════════════════
 //  SUBMIT WORD
 // ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+//  SUBMIT WORD
+// ═══════════════════════════════════════════════════════════════
+const mySubmissions = [];
+
 window.submitWord = function() {
   const val = document.getElementById("word-input").value.trim().toLowerCase();
   if (!val) return;
   const entry = JSON.stringify({ word: val, ts: Date.now() });
   client.publish(topic.words(), entry, { qos: QOS });
 
-  document.getElementById("submitted-word").textContent = `"${val}" added to the cloud`;
-  document.getElementById("join-form").style.display   = "none";
-  document.getElementById("join-success").style.display = "";
+  // Track locally
+  mySubmissions.push(val);
+
+  // Show running list
+  const myListEl = document.getElementById("my-list");
+  const mySection = document.getElementById("my-submissions");
+  mySection.style.display = "";
+  myListEl.innerHTML = mySubmissions.map(w =>
+    `<div style="font-size:0.8rem;font-weight:600;color:var(--gold);padding:0.25rem 0;border-bottom:1px solid var(--border)">✓ ${w}</div>`
+  ).join("");
+
+  // Reset input for next entry
+  const input = document.getElementById("word-input");
+  input.value = "";
+  document.getElementById("char-n").textContent = "0";
+  document.getElementById("word-btn").disabled = true;
+  input.focus();
+
+  // Flash the button briefly as confirmation
+  const btn = document.getElementById("word-btn");
+  const orig = btn.textContent;
+  btn.textContent = "✓ Added!";
+  btn.style.background = "var(--green)";
+  setTimeout(() => { btn.textContent = "Submit →"; btn.style.background = ""; }, 1200);
 };
 
 window.onWordInput = function() {
